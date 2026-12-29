@@ -14,6 +14,10 @@ PublishPort=9283:8080
 UserNS=keep-id:uid=33,gid=33
 Environment=TZ=America/New_York
 Volume=%h/containers/grocy:/config
+# Nothing in the container can be changed except /config and /tmp
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
 
 [Service]
 ExecStartPre=mkdir -p %h/containers/grocy

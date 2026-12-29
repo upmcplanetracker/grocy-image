@@ -8,10 +8,12 @@ ARG GROCY_VERSION
 ARG GROCY_SHA256
 
 # PHP extensions Grocy needs that the base image lacks (ldap is only for LDAP logins).
-# Build tools are removed again, only the libraries the extensions link to are kept.
+# The upgrade adds Debian fixes the base image doesn't have yet. Build tools are removed again, including
+# the compilers that come with the base image. Only the libraries the extensions link to are kept.
 RUN set -eux; \
-    savedAptMark="$(apt-mark showmanual)"; \
+    savedAptMark="$(apt-mark showmanual | grep -vxE 'autoconf|dpkg-dev|file|g\+\+|gcc|libc6-dev|make|pkgconf|pkg-config|re2c')"; \
     apt-get update; \
+    apt-get upgrade -y --no-install-recommends; \
     apt-get install -y --no-install-recommends \
         libfreetype-dev libicu-dev libjpeg62-turbo-dev libldap-dev libpng-dev libwebp-dev; \
     docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp; \
@@ -24,6 +26,7 @@ RUN set -eux; \
         | xargs -r apt-mark manual; \
     apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false; \
     rm -rf /var/lib/apt/lists/*; \
+    if command -v gcc || command -v make; then exit 1; fi; \
     php -r 'foreach (["fileinfo","pdo_sqlite","gd","ctype","intl","zlib","mbstring","ldap"] as $e) if (!extension_loaded($e)) { fwrite(STDERR, "missing $e\n"); exit(1); }'
 
 # Grocy itself, checked against the checksum GitHub publishes for the release
@@ -48,13 +51,23 @@ COPY --chmod=755 entrypoint.sh /usr/local/bin/grocy-entrypoint
 RUN set -eux; \
     mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"; \
     echo 'Listen 8080' > /etc/apache2/ports.conf; \
-    a2enmod rewrite
+    a2dismod -f alias autoindex status; \
+    a2enmod headers rewrite; \
+    find / -xdev -type f -perm /6000 -exec chmod a-s {} +
 
-ENV GROCY_DATAPATH=/config/data
+# Apache's own files go to /tmp, so that and /config are the only places that have to be writable
+ENV GROCY_DATAPATH=/config/data \
+    APACHE_RUN_DIR=/tmp/apache2 \
+    APACHE_LOCK_DIR=/tmp/apache2 \
+    APACHE_PID_FILE=/tmp/apache2/apache2.pid
 WORKDIR /app/www
 USER www-data
 EXPOSE 8080
 VOLUME /config
+# Opening / also makes Grocy upgrade its database. Twice, because the first request after an update only empties the cache.
+HEALTHCHECK --interval=1m --timeout=30s --start-period=1m --start-interval=5s \
+    CMD for i in 1 2; do code=$(curl -s -A grocy-healthcheck -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/); done; \
+        [ "$code" -ge 200 ] && [ "$code" -lt 500 ]
 ENTRYPOINT ["grocy-entrypoint"]
 CMD ["apache2-foreground"]
 
