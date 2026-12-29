@@ -1,0 +1,25 @@
+# Grocy: groceries and household management
+# https://github.com/upmcplanetracker/grocy-image
+# Open http://<server>:9283 and log in with admin / admin
+
+[Unit]
+Description=Grocy
+
+[Container]
+ContainerName=grocy
+Image=ghcr.io/upmcplanetracker/grocy:latest
+AutoUpdate=registry
+PublishPort=9283:8080
+# The container runs as uid 33. This maps it to you, so the files stay yours.
+UserNS=keep-id:uid=33,gid=33
+Environment=TZ=America/New_York
+Volume=%h/containers/grocy:/config
+
+[Service]
+ExecStartPre=mkdir -p %h/containers/grocy
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target
