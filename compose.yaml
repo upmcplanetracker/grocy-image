@@ -1,0 +1,29 @@
+# Grocy with Docker Compose. Start it with: docker compose up -d
+# https://github.com/upmcplanetracker/grocy-image
+# Open http://<server>:9283 and log in with admin / admin
+services:
+  grocy:
+    image: ghcr.io/upmcplanetracker/grocy:latest
+    container_name: grocy
+    restart: unless-stopped
+    ports:
+      # Docker opens published ports past ufw. If only a reverse proxy on this server needs it: "127.0.0.1:9283:8080"
+      - "9283:8080"
+    environment:
+      TZ: America/New_York
+    volumes:
+      # To use a folder instead, see "Use a folder for the data" in CONFIGURATION.md
+      - grocy:/config
+    # Nothing in the container can be changed except /config and /tmp
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 200
+
+volumes:
+  grocy:
+    name: grocy

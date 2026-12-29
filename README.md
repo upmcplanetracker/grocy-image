@@ -1,33 +1,40 @@
 # grocy-image
 
-An unofficial container image for [Grocy](https://github.com/grocy/grocy), built from its official release. Thanks to Bernd Bestel for Grocy.
+An unofficial container image for [Grocy](https://github.com/grocy/grocy), built from its official release, for Docker and Podman. Thanks to Bernd Bestel for Grocy.
 
 > **AI warning:** I used Claude heavily to make this. Read it before you run it.
 
-- Rebuilt every Monday with the newest Grocy release and Debian security fixes. Nothing is published unless the login test passes.
-- Debian based, runs without root, amd64 only.
+- Checks for a new Grocy release and Debian security fixes every Monday and Thursday, so it can run a few days behind Grocy.
+- Only published if a login test passes and [Trivy](https://github.com/aquasecurity/trivy) finds no high or critical vulnerability that has a fix.
+- For amd64 and arm64, Debian based, runs without root.
 - Copies your database to `/config/data/backups` before a new Grocy version touches it.
 
-## Run it
+## Docker
 
-Copy [`grocy.container`](grocy.container) to `~/.config/containers/systemd/`, then:
+Save [`compose.yaml`](compose.yaml) in a new folder, set your time zone in it, then run this in that folder:
+
+```bash
+docker compose up -d
+```
+
+To update: `docker compose pull && docker compose up -d`
+
+## Podman
+
+Copy [`grocy.container`](grocy.container) to `~/.config/containers/systemd/`, set your time zone in it, then:
 
 ```bash
 systemctl --user daemon-reload
 systemctl --user start grocy
 ```
 
-Open `http://<server>:9283`, log in with `admin` / `admin` and change the password.
+To update: `podman auto-update`
 
-Tags: `latest`, a Grocy version like `4.8.1`, or one exact build like `4.8.1-20261228`.
+## Then
 
-Any Grocy setting works as an environment variable with `GROCY_` in front, for example `GROCY_CURRENCY=USD`. You can also edit `/config/data/config.php`.
+Open `http://<server>:9283`, log in with `admin` / `admin` and **change the password**.
 
-## Coming from linuxserver/grocy
-
-It uses the same `/config` folder. Back that folder up first, then change three things: the image name, the container port (`8080`, not `80`), and the user (`UserNS=` as in `grocy.container` instead of `PUID` and `PGID`).
-
-If it says it can't write to `/config/data`, the files belong to another user. Fix that with `podman unshare chown -R 0:0 <your config folder>`.
+Coming from `linuxserver/grocy`? Follow [these steps](CONFIGURATION.md#coming-from-linuxservergrocy), your data carries over. Settings, HTTPS and everything else are in [CONFIGURATION.md](CONFIGURATION.md).
 
 ## Hobby project
 

@@ -1,20 +1,28 @@
 version: 2
 updates:
-  # The PHP base image
+  # The PHP base image. PHP's own security fixes only get into the image by merging these.
   - package-ecosystem: docker
     directory: /
     schedule:
-      interval: weekly
+      interval: cron
+      cronjob: "17 5 * * 1,4" # Two hours before the scheduled build
+    commit-message:
+      prefix: "chore(php)"
     ignore:
       # Grocy targets PHP 8.5. Remove this when Grocy moves to a newer PHP.
       - dependency-name: php
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
-  # The actions used in .github/workflows
+  # The actions used in .github/workflows, including the Trivy scanner
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    # Hijacked releases are usually found within days, so don't be the first to use a new one
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "chore(actions)"
     groups:
       actions:
         patterns: ["*"]
