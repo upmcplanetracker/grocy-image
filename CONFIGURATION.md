@@ -10,14 +10,14 @@
 
 ## Settings
 
-Any [Grocy setting](https://github.com/grocy/grocy/blob/release/config-dist.php) works as an environment variable with `GROCY_` in front:
+Every `Setting(...)` in [Grocy's config file](https://github.com/grocy/grocy/blob/release/config-dist.php) also works as an environment variable with `GROCY_` in front:
 
 | Setting | `compose.yaml`, under `environment:` | `grocy.container` |
 |---|---|---|
 | Currency | `GROCY_CURRENCY: EUR` | `Environment=GROCY_CURRENCY=EUR` |
 | Time zone | `TZ: Europe/Berlin` | `Environment=TZ=Europe/Berlin` |
 
-You can also edit `/config/data/config.php`. If a setting is in both places, the environment variable wins.
+You can also edit `/config/data/config.php`. If a setting is in both places, the environment variable wins. The `DefaultUserSetting(...)` lines, what new users start with, only work in that file.
 
 For your own PHP settings, mount a file as `/usr/local/etc/php/conf.d/zz-own.ini`. Uploads are limited to 64 MB.
 

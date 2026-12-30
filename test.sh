@@ -45,7 +45,8 @@ echo "ok: fresh start and login, with a read-only root and no capabilities"
 docker exec grocy-test test -s /config/data/grocy.db
 docker exec grocy-test sh -c 'echo 0.0.0 > /config/data/.image-version'
 start; login
-docker exec grocy-test sh -c 'test -s /config/data/backups/grocy-before-*.db'
+docker exec grocy-test php -r '$copy = new SQLite3(glob("/config/data/backups/grocy-before-*.db")[0], SQLITE3_OPEN_READONLY);
+    exit($copy->querySingle("SELECT COUNT(*) FROM users") > 0 ? 0 : 1);'
 echo "ok: restart on existing data, database copy made"
 
 [ "$(docker exec grocy-test id -u)" != 0 ]
