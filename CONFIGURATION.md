@@ -3,6 +3,7 @@
 - [Settings](#settings)
 - [Where the data is](#where-the-data-is)
 - [File ownership](#file-ownership)
+- [Database copies](#database-copies)
 - [Updates](#updates)
 - [Security](#security)
 - [Coming from linuxserver/grocy](#coming-from-linuxservergrocy)
@@ -47,6 +48,23 @@ If the log says `Can't write to /config/data`, the files belong to a different u
 - **Docker with a folder:** set `user:` to the owner of the files, or change the owner with `sudo chown -R 1000:1000 ./config`. Without `user:`, the container runs as `33:33`. Any user works except root.
 - **Docker without root:** leave `user:` out, and let the container change the owner: `docker run --rm -u 0 --entrypoint chown -v /path/to/folder:/config ghcr.io/upmcplanetracker/grocy -R 33:33 /config`
 - **Podman without root, using `grocy.container`:** `podman unshare chown -R 0:0 ~/containers/grocy`. Inside `podman unshare`, `0:0` means you.
+
+## Database copies
+
+In `/config/data/backups`:
+
+| File | When | How many |
+|---|---|---|
+| `grocy-weekly-2026-12-30.db` | Every 7 days, checked at the start and every hour | The newest 8 |
+| `grocy-before-4.8.1.db` | Before a new Grocy version touches the database | All of them |
+
+`BACKUP_KEEP` changes the 8. `0` makes no weekly copies, and leaves the old ones where they are.
+
+The copies are made by SQLite itself, so they are complete even while Grocy is in use. If the database turns out to be damaged, the log says so and the older copies stay.
+
+**This doesn't replace a backup:** the copies are on the same disk, and pictures and other uploads (`storage`) are not in them. Back up the whole folder somewhere else too.
+
+To use one: stop the container, replace `grocy.db` with the copy, delete `grocy.db-journal` if there is one, and start it again.
 
 ## Updates
 
@@ -173,5 +191,7 @@ Stop the new container, put your backup folder back, and start the old image.
 ## Maintaining this repo
 
 - **Dependabot** opens pull requests for PHP (Mondays and Thursdays) and for the GitHub Actions (weekly). Merge the PHP ones soon: PHP's own security fixes only get into the image that way, and Trivy can't see when they are missing. Debian packages and Grocy need no pull request, every build picks up the newest.
+- **If a build on `main` fails**, scheduled or not, a workflow opens the issue "The image is no longer being updated", assigned to you, so GitHub mails it. More failures are added to it, and the next build that works closes it.
+- **The version** of this repo is in `VERSION`: raise it with every change to the image or the docs, add it to [CHANGELOG.md](CHANGELOG.md), and make a release `v` plus that number after merging. The log and the image label `io.github.upmcplanetracker.grocy-image.version` show it. The tags of the image are Grocy's versions.
 - **If the vulnerability scan fails**, the build log says which package it is. For a Debian package, run the build again later. For something that Grocy ships, it takes a new Grocy release.
 - **GitHub turns off the schedule** of a public repo after 60 days without a commit. Merging Dependabot's pull requests prevents that.

@@ -3,9 +3,10 @@
 # Dependabot keeps this line current. Stay on PHP 8.5 until Grocy supports newer.
 FROM php:8.5.14-apache-trixie
 
-# Both are passed in by the workflow
+# All passed in by the workflow. IMAGE_VERSION is the file VERSION, the version of this repository.
 ARG GROCY_VERSION
 ARG GROCY_SHA256
+ARG IMAGE_VERSION=unknown
 
 # PHP extensions Grocy needs that the base image lacks (ldap is only for LDAP logins).
 # The upgrade adds Debian fixes the base image doesn't have yet. Build tools are removed again, including
@@ -47,6 +48,7 @@ RUN set -eux; \
 
 COPY apache.conf /etc/apache2/sites-available/000-default.conf
 COPY php.ini /usr/local/etc/php/conf.d/grocy.ini
+COPY VERSION /app/image-version
 COPY --chmod=755 entrypoint.sh /usr/local/bin/grocy-entrypoint
 RUN set -eux; \
     mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"; \
@@ -74,4 +76,5 @@ CMD ["apache2-foreground"]
 LABEL org.opencontainers.image.title="Grocy (unofficial)" \
       org.opencontainers.image.source="https://github.com/upmcplanetracker/grocy-image" \
       org.opencontainers.image.version="${GROCY_VERSION}" \
+      io.github.upmcplanetracker.grocy-image.version="${IMAGE_VERSION}" \
       org.opencontainers.image.licenses="MIT"

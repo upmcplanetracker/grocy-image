@@ -8,6 +8,7 @@ umask 077
 
 data=$GROCY_DATAPATH
 version=$(php -r 'echo json_decode(file_get_contents("/app/www/version.json"))->Version;')
+image_version=$(cat /app/image-version)
 
 # Stops with an explanation if something in the data folder isn't writable.
 need_writable() {
@@ -39,7 +40,8 @@ fi
 copy_database() {
     rm -f "$2.part"
     # shellcheck disable=SC2016  # PHP variables
-    php -r '$from = new SQLite3($argv[1]); $to = new SQLite3($argv[2]); exit($from->backup($to) ? 0 : 1);' \
+    php -r '$from = new SQLite3($argv[1]); $from->busyTimeout(10000); $to = new SQLite3($argv[2]);
+            exit($from->backup($to) ? 0 : 1);' \
         "$1" "$2.part" && mv "$2.part" "$2" && return
     rm -f "$2.part"
     return 1
@@ -59,5 +61,42 @@ if [ "$previous" != "$version" ]; then
     echo "$version" > "$data/.image-version"
 fi
 
-echo "Starting Grocy $version"
+# How many weekly copies of the database to keep. 0: make none.
+keep=${BACKUP_KEEP:-8}
+case $keep in
+    *[!0-9]* | ????*)
+        echo "BACKUP_KEEP has to be a number from 0 to 999, not '$keep'. Keeping 8 weekly copies." >&2
+        keep=8 ;;
+esac
+
+# Copies the database if the last weekly copy is 7 days old, and deletes the oldest ones. Only the database:
+# pictures and other uploads are in storage.
+weekly_copy() {
+    [ "$keep" -gt 0 ] && [ -s "$data/grocy.db" ] || return 0
+    # Half an hour less, or it would move a little later every week
+    [ -z "$(find "$data/backups" -name 'grocy-weekly-*.db' -mmin -$((7 * 24 * 60 - 30)))" ] || return 0
+    copy=$data/backups/grocy-weekly-$(date +%Y-%m-%d).db
+    if ! copy_database "$data/grocy.db" "$copy"; then
+        echo "Couldn't make the weekly copy of the database, trying again in an hour. Is the disk full, or the database damaged?" >&2
+        return 1
+    fi
+    # shellcheck disable=SC2016  # PHP variables
+    if ! php -r '$db = new SQLite3($argv[1], SQLITE3_OPEN_READONLY); exit($db->querySingle("PRAGMA quick_check") === "ok" ? 0 : 1);' "$copy"; then
+        # Don't let copies of a damaged database push out the good ones
+        echo "The database is damaged. The older copies in $data/backups are kept." >&2
+        return 1
+    fi
+    echo "Saved the weekly copy of the database to $copy"
+    # The date in the name sorts them
+    find "$data/backups" -name 'grocy-weekly-*.db' | sort -r | tail -n "+$((keep + 1))" |
+        while IFS= read -r old; do rm -f "$old"; done
+}
+
+# Before Grocy starts, so it can't be in the middle of upgrading the database. Then a look every hour.
+weekly_copy || true
+if [ "$keep" -gt 0 ]; then
+    while sleep 3600; do weekly_copy || true; done &
+fi
+
+echo "Starting Grocy $version (image $image_version)"
 exec docker-php-entrypoint "$@"

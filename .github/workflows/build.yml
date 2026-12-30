@@ -69,6 +69,7 @@ jobs:
           docker build --pull
           --build-arg GROCY_VERSION="$VERSION"
           --build-arg GROCY_SHA256="$SHA256"
+          --build-arg IMAGE_VERSION="$(cat VERSION)"
           -t "$IMAGE:$VERSION" .
 
       - name: Test
@@ -130,3 +131,52 @@ jobs:
           for tag in "$VERSION" "$VERSION-$(date -u +%Y%m%d)" latest; do
             podman manifest push --all --format v2s2 grocy "docker://$IMAGE:$tag"
           done
+
+  # A build that nobody started fails without anyone noticing, and "latest" gets older. So: an issue, assigned to
+  # the owner, because GitHub mails that. It is closed again by the next build that works.
+  report:
+    needs: [release, build, publish]
+    if: always() && !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: The image is no longer being updated
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Look for an issue that is still open
+        id: issue
+        run: |
+          set -euo pipefail
+          number=$(gh issue list --state open --author 'app/github-actions' --limit 100 --json number,title \
+            --jq "[.[] | select(.title == env.TITLE) | .number][0] // empty")
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Open it, or add this build to it
+        if: needs.publish.result != 'success'
+        env:
+          NUMBER: ${{ steps.issue.outputs.number }}
+          RESULTS: "find the release: ${{ needs.release.result }}, build and test: ${{ needs.build.result }}, publish: ${{ needs.publish.result }}"
+        run: |
+          set -euo pipefail
+          text="A build failed, so nothing was published and \`latest\` stays on the last good build.
+
+          $RUN ($RESULTS)
+
+          What to do: https://github.com/$GH_REPO/blob/main/CONFIGURATION.md#maintaining-this-repo"
+          text=$(sed 's/^ *//' <<<"$text")
+          if [ -n "$NUMBER" ]; then
+            gh issue comment "$NUMBER" --body "$text"
+          else
+            gh issue create --title "$TITLE" --body "$text" --assignee "$GITHUB_REPOSITORY_OWNER"
+          fi
+
+      - name: Close it
+        if: needs.publish.result == 'success' && steps.issue.outputs.number != ''
+        env:
+          NUMBER: ${{ steps.issue.outputs.number }}
+        run: |
+          gh issue close "$NUMBER" --comment "This build worked again: $RUN"

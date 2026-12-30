@@ -49,6 +49,19 @@ docker exec grocy-test php -r '$copy = new SQLite3(glob("/config/data/backups/gr
     exit($copy->querySingle("SELECT COUNT(*) FROM users") > 0 ? 0 : 1);'
 echo "ok: restart on existing data, database copy made"
 
+weekly() { docker exec grocy-test sh -c 'cd /config/data/backups && ls grocy-weekly-*.db' | tr '\n' ' '; }
+today=$(docker exec grocy-test date +%Y-%m-%d)
+[ "$(weekly)" = "grocy-weekly-$today.db " ]
+docker exec grocy-test sh -c 'cd /config/data/backups && mv grocy-weekly-*.db grocy-weekly-2020-01-09.db &&
+    for day in 1 2 3 4 5 6 7 8; do cp grocy-weekly-2020-01-09.db grocy-weekly-2020-01-0$day.db; done &&
+    touch -d "8 days ago" grocy-weekly-*.db'
+start
+[ "$(weekly)" = "$(printf 'grocy-weekly-2020-01-0%s.db ' 3 4 5 6 7 8 9)grocy-weekly-$today.db " ]
+docker exec grocy-test php -r '$copy = new SQLite3($argv[1], SQLITE3_OPEN_READONLY);
+    exit($copy->querySingle("SELECT COUNT(*) FROM users") > 0 ? 0 : 1);' "/config/data/backups/grocy-weekly-$today.db"
+grep -qF "(image $(cat VERSION))" <<<"$(docker logs grocy-test 2>&1)"
+echo "ok: weekly database copies, the newest 8 are kept"
+
 [ "$(docker exec grocy-test id -u)" != 0 ]
 [ -z "$(docker exec grocy-test sh -c 'command -v gcc make; find / -xdev -type f -perm /6000 2>/dev/null')" ]
 echo "ok: not running as root, no compilers, no setuid files"
