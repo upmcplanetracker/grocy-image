@@ -63,13 +63,14 @@ echo "ok: TZ is used"
 headers=$(curl -sI "$url/login")
 grep -qi '^x-frame-options: sameorigin' <<<"$headers"
 grep -qi '^x-content-type-options: nosniff' <<<"$headers"
-curl -s -o /dev/null -D- -H 'X-Forwarded-Proto: https' --data-urlencode username=admin --data-urlencode password=admin "$url/login" \
-    | grep -qi '^set-cookie:.*; secure'
+headers=$(curl -s -o /dev/null -D- -H 'X-Forwarded-Proto: https' --data-urlencode username=admin --data-urlencode password=admin "$url/login")
+grep -qi '^set-cookie:.*; secure' <<<"$headers"
 echo "ok: security headers and HTTPS cookie"
 
 file=$url/api/files/userfiles/$(printf test.html | base64)
 curl -fsS -b "$jar" -T <(echo '<script>alert(1)</script>') -H 'Content-Type: application/octet-stream' "$file"
-curl -fsS -b "$jar" -o /dev/null -D- "$file" | grep -qi "^content-security-policy: script-src 'none'"
+headers=$(curl -fsS -b "$jar" -o /dev/null -D- "$file")
+grep -qi "^content-security-policy: script-src 'none'" <<<"$headers"
 head -c 70000000 /dev/zero > "$tmp/big"
 [ "$(status -b "$jar" -T "$tmp/big" "$url/api/files/userfiles/$(printf big.bin | base64)")" = 413 ]
 echo "ok: no scripts in uploaded files, uploads over 64 MB refused"
