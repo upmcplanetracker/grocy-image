@@ -2,3 +2,4 @@
 !apache.conf
 !entrypoint.sh
 !php.ini
+!VERSION

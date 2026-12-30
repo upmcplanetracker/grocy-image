@@ -7,7 +7,7 @@ An unofficial container image for [Grocy](https://github.com/grocy/grocy), built
 - Checks for a new Grocy release and Debian security fixes every Monday and Thursday, so it can run a few days behind Grocy.
 - Only published if a login test passes and [Trivy](https://github.com/aquasecurity/trivy) finds no high or critical vulnerability that has a fix.
 - For amd64 and arm64, Debian based, runs without root.
-- Copies your database to `/config/data/backups` before a new Grocy version touches it.
+- Copies your database to `/config/data/backups` every week, and before a new Grocy version touches it.
 
 ## Docker
 
@@ -34,7 +34,7 @@ To update: `podman auto-update`
 
 Open `http://<server>:9283`, log in with `admin` / `admin` and **change the password**.
 
-Coming from `linuxserver/grocy`? Follow [these steps](CONFIGURATION.md#coming-from-linuxservergrocy), your data carries over. Settings, HTTPS and everything else are in [CONFIGURATION.md](CONFIGURATION.md).
+Coming from `linuxserver/grocy`? Follow [these steps](CONFIGURATION.md#coming-from-linuxservergrocy), your data carries over. Settings, HTTPS and everything else are in [CONFIGURATION.md](CONFIGURATION.md), changes to this image in [CHANGELOG.md](CHANGELOG.md).
 
 ## Hobby project
 
