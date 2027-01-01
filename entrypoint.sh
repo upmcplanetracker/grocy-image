@@ -64,7 +64,8 @@ fi
 # How many weekly copies of the database to keep. 0: make none.
 keep=${BACKUP_KEEP:-8}
 case $keep in
-    *[!0-9]* | ????*)
+    # 08 counts as a mistake too: sh takes a number with a leading zero for octal, and no copy was ever deleted
+    *[!0-9]* | ????* | 0?*)
         echo "BACKUP_KEEP has to be a number from 0 to 999, not '$keep'. Keeping 8 weekly copies." >&2
         keep=8 ;;
 esac

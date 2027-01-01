@@ -2,6 +2,10 @@
 
 Changes to this image, newest first. For Grocy itself, see [its own changelog](https://grocy.info/changelog).
 
+## 1.0.1
+
+- `BACKUP_KEEP=08` or `09` never deleted an old weekly copy, and `010` kept 8 instead of 10: the shell takes a leading zero for an octal number. Now the log says that the number can't be used, and 8 copies are kept.
+
 ## 1.0.0
 
 The first version with a number. Nothing to change in your Compose file or Quadlet.
